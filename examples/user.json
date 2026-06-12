@@ -1,0 +1,13 @@
+{
+  "user": {
+    "id": 42,
+    "name": "bob",
+    "email": "bob@example.com",
+    "roles": ["user", "beta-tester"]
+  },
+  "settings": {
+    "theme": "dark",
+    "lang": "en-US"
+  },
+  "legacy": true
+}

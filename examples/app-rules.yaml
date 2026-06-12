@@ -1,0 +1,15 @@
+rules:
+  # 修环境
+  - path: "app.env"
+    op: set
+    value: production
+
+  # 给顶层加一个时间戳（自动建中间 map）
+  - path: "deploy.timestamp"
+    op: set
+    value: "2026-06-11T15:00:00Z"
+
+  # 把 features 重命名成 enabled
+  - path: "app.features"
+    op: rename
+    to: "app.enabled"

@@ -1,0 +1,24 @@
+rules:
+  # 修改字段值
+  - path: "user.name"
+    op: set
+    value: "alice"
+
+  # 字段改名
+  - path: "user.email"
+    op: rename
+    to: "user.contact"
+
+  # 删除字段
+  - path: "legacy"
+    op: delete
+
+  # 给不存在的路径写入值（自动建中间 map）
+  - path: "metadata.region"
+    op: set
+    value: "us-east-1"
+
+  # 替换数组元素
+  - path: "user.roles.0"
+    op: set
+    value: "admin"
