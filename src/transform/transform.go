@@ -6,14 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"o3o.ooo/file-transform/src/rules"
 )
 
 // Document is the in-memory representation of a parsed JSON or YAML file.
 // Maps are map[string]any, arrays are []any, leaves are primitive Go values
-// (string, float64, bool, nil, or json.Number for integers in JSON).
+// (string, bool, nil, and numbers). JSON numbers decode to float64; YAML
+// preserves int vs. float based on the source syntax.
 type Document = any
 
 // Sentinel errors returned by the engine and loader. Callers (notably the
@@ -40,11 +40,11 @@ func ruleError(sentinel error, format string, args ...any) error {
 }
 
 // Apply runs rules in order against doc and returns the resulting document.
-// A non-nil error short-circuits the remaining rules; the document passed
-// in is never mutated in a way that would be visible to the caller (we
-// only ever modify the local tree we received).
+// A non-nil error short-circuits the remaining rules. The input doc is never
+// mutated: Apply works on a deep copy, so neither successful nor partially
+// applied rules are visible to the caller through the original document.
 func Apply(doc Document, rs []rules.Rule) (Document, error) {
-	current := doc
+	current := deepCopy(doc)
 	for i, rule := range rs {
 		var err error
 		switch rule.Op {
@@ -218,9 +218,33 @@ func getAtPath(doc Document, segments []string) (any, bool) {
 	return current, true
 }
 
-// splitPath splits a dot-notation path into segments. Empty segments
-// (from leading/trailing/consecutive dots) are preserved so callers
-// can detect malformed paths explicitly.
+// splitPath splits a dot-notation path into segments. It delegates to
+// rules.Split so the path grammar has a single definition. Empty segments
+// (from leading/trailing/consecutive dots) are preserved so callers can
+// detect malformed paths explicitly.
 func splitPath(path string) []string {
-	return strings.Split(path, ".")
+	return rules.Split(path)
+}
+
+// deepCopy returns a structurally independent copy of a parsed document.
+// Maps and slices are cloned recursively; scalar leaves (string, bool,
+// numbers, nil) are immutable and returned as-is. This lets Apply mutate
+// freely without affecting the caller's document.
+func deepCopy(v any) any {
+	switch node := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(node))
+		for k, val := range node {
+			out[k] = deepCopy(val)
+		}
+		return out
+	case []any:
+		out := make([]any, len(node))
+		for i, val := range node {
+			out[i] = deepCopy(val)
+		}
+		return out
+	default:
+		return v
+	}
 }

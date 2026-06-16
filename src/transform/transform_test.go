@@ -131,6 +131,46 @@ func TestApply_NilDocumentWithSet(t *testing.T) {
 	}
 }
 
+func TestApply_DoesNotMutateInput(t *testing.T) {
+	doc := map[string]any{
+		"user":   map[string]any{"name": "bob", "email": "a@x"},
+		"legacy": 1,
+		"items":  []any{"a", "b"},
+	}
+	_, err := Apply(doc, []rules.Rule{
+		{Path: "user.name", Op: rules.OpSet, Value: "alice"},
+		{Path: "user.email", Op: rules.OpRename, To: "user.contact"},
+		{Path: "legacy", Op: rules.OpDelete},
+		{Path: "items.0", Op: rules.OpSet, Value: "z"},
+	})
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	want := map[string]any{
+		"user":   map[string]any{"name": "bob", "email": "a@x"},
+		"legacy": 1,
+		"items":  []any{"a", "b"},
+	}
+	if !equalDocs(doc, want) {
+		t.Fatalf("input was mutated: got %#v, want %#v", doc, want)
+	}
+}
+
+func TestApply_PartialFailureDoesNotMutateInput(t *testing.T) {
+	doc := map[string]any{"a": "1", "keep": 2}
+	_, err := Apply(doc, []rules.Rule{
+		{Path: "a", Op: rules.OpSet, Value: "changed"},
+		{Path: "missing", Op: rules.OpDelete}, // fails, short-circuits
+	})
+	if err == nil {
+		t.Fatal("expected error from deleting missing path")
+	}
+	want := map[string]any{"a": "1", "keep": 2}
+	if !equalDocs(doc, want) {
+		t.Fatalf("input was mutated after partial failure: got %#v, want %#v", doc, want)
+	}
+}
+
 // equalDocs compares two documents structurally. JSON unmarshalling
 // produces map[string]any / []any; this mirrors the formats test helper.
 func equalDocs(a, b any) bool {

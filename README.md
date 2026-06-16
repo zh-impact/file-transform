@@ -135,7 +135,6 @@ curl -s -X POST \
 Response body:
 
 ```yaml
-added: 42
 keep: 2
 user:
   contact: bob@x

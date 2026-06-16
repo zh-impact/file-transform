@@ -77,9 +77,6 @@ func Transform(c *echo.Context) error {
 	if !hasRules && !hasJq {
 		return errorJSON(c, http.StatusBadRequest, "exactly one of 'rules' or 'jq' part is required")
 	}
-	if hasRules && hasJq {
-		c.Response().Header().Set(HeaderWarning, warningRulesIgnored)
-	}
 
 	out, status, errMsg := runTransform(doc, hasRules, rulesPart, hasJq, jqQuery)
 	if errMsg != "" {
@@ -90,6 +87,12 @@ func Transform(c *echo.Context) error {
 	outBytes, err := formats.Marshal(format, out)
 	if err != nil {
 		return errorJSON(c, http.StatusInternalServerError, fmt.Sprintf("marshal output: %v", err))
+	}
+
+	// Only signal that rules were ignored once we know the jq path
+	// actually succeeded; otherwise the warning would accompany an error.
+	if hasRules && hasJq {
+		c.Response().Header().Set(HeaderWarning, warningRulesIgnored)
 	}
 
 	return c.Blob(http.StatusOK, format.ContentType(), outBytes)
@@ -113,9 +116,6 @@ func readJQ(c *echo.Context) (string, bool) {
 	}
 	return "", false
 }
-
-// _ is here to keep debug imports available if needed.
-var _ = echo.HeaderContentType
 
 // runTransform dispatches to the rules or jq path. On any error it
 // returns an empty document, the HTTP status, and an error message
